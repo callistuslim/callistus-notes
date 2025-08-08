@@ -1,36 +1,195 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Callistus Notes
 
-## Getting Started
+A modern note-taking application built with Next.js and deployed on Cloudflare infrastructure, featuring rich text editing, file attachments, categories, tags, and full-text search.
 
-First, run the development server:
+## Architecture
+
+- **Frontend**: Next.js 15 with static export deployed on Cloudflare Pages
+- **Backend**: Cloudflare Workers API with TypeScript
+- **Database**: Cloudflare D1 (SQLite) with full-text search
+- **Storage**: Cloudflare R2 for file attachments
+- **Styling**: Tailwind CSS 4
+
+## Features
+
+- 📝 Rich text editor with formatting options
+- 📁 Organize notes with categories
+- 🏷️ Tag system for flexible organization
+- 🔍 Full-text search across all notes
+- 📎 File attachments with drag-and-drop upload
+- 🌙 Dark/light mode support
+- 📱 Responsive design
+- 🗑️ Soft delete with restoration
+- ⚡ Fast search and pagination
+
+## Setup Instructions
+
+### Prerequisites
+
+- Node.js 18+ and npm
+- Cloudflare account
+- Wrangler CLI installed (`npm install -g wrangler`)
+
+### 1. Clone and Install
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+git clone <your-repo-url>
+cd cloudflare-notes
+npm install
+cd backend && npm install && cd ..
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 2. Cloudflare Configuration
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+#### Create D1 Database
+```bash
+cd backend
+wrangler d1 create notes-db
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+#### Create R2 Bucket
+```bash
+wrangler r2 bucket create notes-attachments
+```
 
-## Learn More
+#### Update Configuration Files
 
-To learn more about Next.js, take a look at the following resources:
+**backend/wrangler.toml**:
+```toml
+name = "callistus-notes-api"
+main = "src/index.ts"
+compatibility_date = "2024-01-15"
+compatibility_flags = ["nodejs_compat"]
+account_id = "your-cloudflare-account-id"
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+[[d1_databases]]
+binding = "DB"
+database_name = "notes-db"
+database_id = "your-d1-database-id"
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "notes-attachments"
 
-## Deploy on Vercel
+[vars]
+FRONTEND_URL = "https://your-frontend-url.pages.dev"
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+**wrangler.toml** (root):
+```toml
+name = "callistus-notes"
+compatibility_date = "2024-01-15"
+pages_build_output_dir = "out"
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+**.env.local**:
+```env
+NEXT_PUBLIC_API_URL=https://your-api-worker.your-subdomain.workers.dev
+```
+
+### 3. Database Setup
+
+Run database migrations:
+```bash
+cd backend
+wrangler d1 execute notes-db --file=../migrations/0001_initial_schema.sql
+```
+
+### 4. Deploy Backend
+
+```bash
+cd backend
+wrangler deploy
+```
+
+### 5. Deploy Frontend
+
+```bash
+npm run build
+wrangler pages deploy out --project-name=callistus-notes
+```
+
+## Development
+
+### Local Development
+
+**Backend:**
+```bash
+cd backend
+wrangler dev --local
+```
+
+**Frontend:**
+```bash
+npm run dev
+```
+
+### Database Management
+
+**Run migrations:**
+```bash
+cd backend
+wrangler d1 execute notes-db --file=../migrations/0001_initial_schema.sql
+```
+
+**Query database:**
+```bash
+wrangler d1 execute notes-db --command="SELECT * FROM notes LIMIT 5"
+```
+
+## Project Structure
+
+```
+cloudflare-notes/
+├── src/                    # Frontend source code
+│   ├── components/         # React components
+│   ├── app/               # Next.js app directory
+│   └── styles/            # CSS styles
+├── backend/               # Cloudflare Worker backend
+│   ├── src/               # Worker source code
+│   └── wrangler.toml      # Worker configuration
+├── migrations/            # Database migrations
+├── public/               # Static assets
+└── out/                  # Build output (generated)
+```
+
+## API Endpoints
+
+- `GET /api/notes` - List notes with pagination and search
+- `POST /api/notes` - Create new note
+- `GET /api/notes/:id` - Get single note
+- `PUT /api/notes/:id` - Update note
+- `DELETE /api/notes/:id` - Soft delete note
+- `POST /api/notes/:id/restore` - Restore deleted note
+- `GET /api/categories` - List categories
+- `POST /api/attachments/:noteId` - Upload file
+- `GET /api/attachments/:id` - Download/view file
+- `DELETE /api/attachments/:id` - Delete file
+
+## Configuration Variables
+
+Replace these placeholder values in your configuration files:
+
+- `your-cloudflare-account-id` - Your Cloudflare account ID
+- `your-d1-database-id` - Database ID from `wrangler d1 create`
+- `your-api-worker.your-subdomain.workers.dev` - Your deployed Worker URL
+- `your-frontend-url.pages.dev` - Your deployed Pages URL
+
+## Security Notes
+
+- All sensitive configuration values have been sanitized
+- Configure CORS settings in the Worker for your domain
+- R2 bucket access is restricted through Worker API
+- File uploads are limited to 10MB
+
+## Contributing
+
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Test locally
+5. Submit a pull request
+
+## License
+
+MIT License - see LICENSE file for details
